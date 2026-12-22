@@ -316,7 +316,7 @@ func TestLogWriterLineLimit(t *testing.T) {
 
 	for _, extra := range []int{0, 1} {
 		out.Reset()
-		last.resource = strings.Repeat("x", padding+extra)
+		trace[1] = newSpan("last", "service", strings.Repeat("x", padding+extra), 4, 2, 1)
 		h.add(trace)
 		h.flush()
 
@@ -328,7 +328,7 @@ func TestLogWriterLineLimit(t *testing.T) {
 		var names []string
 		for _, line := range lines {
 			require.LessOrEqual(t, len(line)+1, logBufferLimit)
-			var payload jsonPayload
+			var payload struct{ Traces [][]struct{ Name string } }
 			require.NoError(t, json.Unmarshal(line, &payload))
 			for _, spans := range payload.Traces {
 				for _, span := range spans {
