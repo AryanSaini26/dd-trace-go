@@ -30,16 +30,7 @@ jobs:
       - name: Test the change
         run: |
           source .github/workflows/apps/go-retry.sh
-          retry_on_corruption go test -v -run '^TestLogWriterLineLimit      - name: Verify project
-        run: |
-          git diff --check e3b6bae080c3babf685104507b22143c26712041 HEAD -- ddtrace/tracer/writer.go ddtrace/tracer/writer_test.go
-          source .github/workflows/apps/go-retry.sh
-          gofmt -d ddtrace/tracer/writer{,_test}.go
-          test -z "$(gofmt -l ddtrace/tracer/writer{,_test}.go)"
-          retry_on_corruption go test -race -run '^TestLogWriter' -count=10 ./ddtrace/tracer
-          retry_on_corruption go test -bench '^BenchmarkJsonEncodeSpan$' ./ddtrace/tracer
-          retry_on_corruption go vet ./ddtrace/tracer
- ./ddtrace/tracer
+          retry_on_corruption go test -v -run '^TestLogWriterLineLimit$' ./ddtrace/tracer
       - name: Verify project
         run: |
           git diff --check e3b6bae080c3babf685104507b22143c26712041 HEAD -- ddtrace/tracer/writer.go ddtrace/tracer/writer_test.go
