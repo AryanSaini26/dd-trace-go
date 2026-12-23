@@ -1,0 +1,51 @@
+name: Validate all trace boundary paths
+on:
+  push:
+    branches: [test-log-writer-drop-split-retry]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Reproduce on upstream
+        run: |
+          git restore --source=e3b6bae080c3babf685104507b22143c26712041 -- ddtrace/tracer/writer.go
+          source .github/workflows/apps/go-retry.sh
+          if retry_on_corruption go test -run '^TestLogWriterLineLimit$' ./ddtrace/tracer > /tmp/before.log 2>&1; then echo "Already passes on upstream"; exit 1; fi
+          tail -55 /tmp/before.log
+          for path in single-span split-trace retry-second-trace; do
+            grep -F -- "--- FAIL: TestLogWriterLineLimit/$path/one-byte-over" /tmp/before.log
+          done
+          git restore --source=HEAD -- ddtrace/tracer/writer.go
+      - name: Test the change
+        run: |
+          source .github/workflows/apps/go-retry.sh
+          retry_on_corruption go test -v -run '^TestLogWriterLineLimit      - name: Verify project
+        run: |
+          git diff --check e3b6bae080c3babf685104507b22143c26712041 HEAD -- ddtrace/tracer/writer.go ddtrace/tracer/writer_test.go
+          source .github/workflows/apps/go-retry.sh
+          gofmt -d ddtrace/tracer/writer{,_test}.go
+          test -z "$(gofmt -l ddtrace/tracer/writer{,_test}.go)"
+          retry_on_corruption go test -race -run '^TestLogWriter' -count=10 ./ddtrace/tracer
+          retry_on_corruption go test -bench '^BenchmarkJsonEncodeSpan$' ./ddtrace/tracer
+          retry_on_corruption go vet ./ddtrace/tracer
+ ./ddtrace/tracer
+      - name: Verify project
+        run: |
+          git diff --check e3b6bae080c3babf685104507b22143c26712041 HEAD -- ddtrace/tracer/writer.go ddtrace/tracer/writer_test.go
+          source .github/workflows/apps/go-retry.sh
+          gofmt -d ddtrace/tracer/writer{,_test}.go
+          test -z "$(gofmt -l ddtrace/tracer/writer{,_test}.go)"
+          retry_on_corruption go test -race -run '^TestLogWriter' -count=10 ./ddtrace/tracer
+          retry_on_corruption go test -bench '^BenchmarkJsonEncodeSpan$' ./ddtrace/tracer
+          retry_on_corruption go vet ./ddtrace/tracer
