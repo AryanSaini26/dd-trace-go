@@ -3323,18 +3323,52 @@ func TestParseTraceparentHighFlagBits(t *testing.T) {
 	}
 }
 
+func TestParseTraceparentStrictFields(t *testing.T) {
+	invalidHeaders := []string{
+		// Leading/trailing whitespace or underscores inside fields (versions 00 and >00)
+		"01- 00000000000000000000000000000001-0000000000000001-00",
+		"01- 00000000000000000000000000000001-0000000000000001-0",
+		"01-00000000000000000000000000000001 -0000000000000001-01",
+		"01-_00000000000000000000000000000001-0000000000000001-01",
+		"01-00000000000000000000000000000001- 0000000000000001-01",
+		"01-00000000000000000000000000000001-\t0000000000000001-01",
+		"01-\n00000000000000000000000000000001-0000000000000001-01",
+		"01 -00000000000000000000000000000001-0000000000000001-01",
+		"_01-00000000000000000000000000000001-0000000000000001-01",
+		// Non-2-hex-digit flags on future versions
+		"01-00000000000000000000000000000001-0000000000000001-0",
+		"01-00000000000000000000000000000001-0000000000000001-001",
+		"01-00000000000000000000000000000001-0000000000000001- 1",
+		"+0-00000000000000000000000000000001-0000000000000001-01",
+	}
+	for _, header := range invalidHeaders {
+		t.Run(header, func(t *testing.T) {
+			ctx := new(SpanContext)
+			ctx.trace = newTrace()
+			assert.Equal(t, ErrSpanContextCorrupted, parseTraceparent(ctx, header))
+		})
+	}
+}
+
 func FuzzParseTraceparent(f *testing.F) {
 	testCases := []struct {
 		version, traceID, spanID, flags string
 	}{
 		{"00", "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7", "01"},
 		{"01", "00000000000000001111111111111111", "9565876494606882", "02"},
+		{"01", " 00000000000000000000000000000001", "0000000000000001", "0"},
 	}
 	for _, tc := range testCases {
 		f.Add(tc.version, tc.traceID, tc.spanID, tc.flags)
 	}
 	f.Fuzz(func(t *testing.T, version string, traceID string,
 		spanID string, flags string) {
+		if strings.Contains(version, "-") || strings.Contains(traceID, "-") ||
+			strings.Contains(spanID, "-") || strings.Contains(flags, "-") ||
+			strings.TrimLeft(version, "\t -") != version ||
+			strings.TrimRight(flags, "\t -") != flags {
+			t.Skipf("Input alters header field boundaries")
+		}
 
 		ctx := new(SpanContext)
 		ctx.trace = newTrace()

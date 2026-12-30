@@ -1638,7 +1638,6 @@ func (*propagatorW3c) extractTextMap(reader TextMapReader) (*SpanContext, error)
 // stored into a field that is accessible from the span's context. TraceId will be parsed from the least significant 16
 // hex-encoded digits into a 64-bit number.
 func parseTraceparent(ctx *SpanContext, header string) error {
-	nonWordCutset := "_-\t \n"
 	header = strings.Trim(header, "\t -")
 	headerLen := len(header)
 	if headerLen == 0 {
@@ -1651,8 +1650,8 @@ func parseTraceparent(ctx *SpanContext, header string) error {
 	if len(parts) < 4 {
 		return ErrSpanContextCorrupted
 	}
-	version := strings.Trim(parts[0], nonWordCutset)
-	if len(version) != 2 {
+	version := parts[0]
+	if len(version) != 2 || !isValidIDCaseInsensitive(version) {
 		return ErrSpanContextCorrupted
 	}
 	v, err := strconv.ParseUint(version, 16, 64)
@@ -1666,7 +1665,7 @@ func parseTraceparent(ctx *SpanContext, header string) error {
 		return ErrSpanContextCorrupted
 	}
 	// parsing traceID
-	fullTraceID := strings.Trim(parts[1], nonWordCutset)
+	fullTraceID := parts[1]
 	if len(fullTraceID) != 32 {
 		return ErrSpanContextCorrupted
 	}
@@ -1682,7 +1681,7 @@ func parseTraceparent(ctx *SpanContext, header string) error {
 		return err
 	}
 	// parsing spanID
-	spanID := strings.Trim(parts[2], nonWordCutset)
+	spanID := parts[2]
 	if len(spanID) != 16 {
 		return ErrSpanContextCorrupted
 	}
@@ -1697,6 +1696,9 @@ func parseTraceparent(ctx *SpanContext, header string) error {
 	}
 	// parsing flags
 	flags := parts[3]
+	if len(flags) != 2 || !isValidIDCaseInsensitive(flags) {
+		return ErrSpanContextCorrupted
+	}
 	f, err := strconv.ParseUint(flags, 16, 8)
 	if err != nil {
 		return ErrSpanContextCorrupted
